@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四人将棋</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#1A1208;color:#F0E8D0;font-family:'Noto Sans JP',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;}
+h1{font-family:'Noto Serif JP',serif;font-size:clamp(18px,4vw,30px);font-weight:900;color:#C8A830;letter-spacing:.3em;text-shadow:0 0 20px rgba(200,168,48,.3);padding:14px 0 4px;}
+.sub{font-size:11px;color:#6A5A38;letter-spacing:.2em;margin-bottom:10px;}
+.wrap{display:flex;gap:12px;align-items:flex-start;justify-content:center;padding:0 10px 40px;flex-wrap:wrap;}
+canvas{display:block;cursor:pointer;border:2px solid #6B4A1A;box-shadow:0 0 40px rgba(0,0,0,.8);}
+.side{width:180px;display:flex;flex-direction:column;gap:10px;}
+.box{background:#1E1508;border:1px solid #3A2A10;border-radius:4px;padding:10px;}
+.btitle{font-size:10px;color:#6A5A38;letter-spacing:.15em;margin-bottom:8px;text-transform:uppercase;}
+.log{max-height:200px;overflow-y:auto;font-size:10px;color:#6A5A38;line-height:1.9;}
+.log::-webkit-scrollbar{width:3px;}.log::-webkit-scrollbar-thumb{background:#6B4A1A;}
+.log div{border-bottom:1px solid rgba(58,42,16,.4);padding:1px 0;}
+.log div:first-child{color:#E0D0A0;}
+.btn{display:block;width:100%;padding:9px;border:none;border-radius:3px;font-family:'Noto Serif JP',serif;font-size:12px;font-weight:700;letter-spacing:.1em;cursor:pointer;transition:all .2s;text-align:center;margin-bottom:6px;}
+.btn-g{background:linear-gradient(135deg,#8A6A1A,#C8A830,#8A6A1A);color:#1A0A00;}
+.btn-g:hover{box-shadow:0 2px 16px rgba(200,168,48,.4);}
+.btn-o{background:none;border:1px solid #3A2A10;color:#8A7A58;}
+.btn-o:hover{border-color:#C8A830;color:#E0D0A0;}
+.status{background:#1E1508;border:1px solid #3A2A10;border-radius:3px;padding:7px 12px;font-size:12px;color:#8A7A58;text-align:center;margin-top:4px;}
+.status strong{color:#C8A830;}
+.hands-top,.hands-bot{display:flex;justify-content:center;gap:4px;padding:4px;flex-wrap:wrap;min-height:36px;}
+.hands-left,.hands-right{display:flex;flex-direction:column;gap:4px;padding:4px;min-width:36px;min-height:100px;}
+.mid-row{display:flex;gap:0;align-items:center;}
+.hp{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:2px;font-size:11px;font-family:'Noto Serif JP',serif;cursor:pointer;border:1px solid rgba(255,255,255,.12);transition:transform .15s;position:relative;}
+.hp:hover{transform:translateY(-2px);}
+.hp .c{position:absolute;bottom:0;right:2px;font-size:8px;font-family:'Noto Sans JP',sans-serif;}
+.pname{font-family:'Noto Serif JP',serif;font-size:12px;font-weight:700;padding:3px 8px;border-radius:3px;text-align:center;min-width:52px;}
+.prow{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;border-radius:4px;transition:background .3s;}
+.prow.active{background:rgba(200,168,48,.08);box-shadow:0 0 0 1px rgba(200,168,48,.2);}
+.prow.elim{opacity:.3;}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:4px;transition:background .3s;}
+.pcol.active{background:rgba(200,168,48,.08);}
+.pcol.elim{opacity:.3;}
+.pname-v{writing-mode:vertical-rl;font-family:'Noto Serif JP',serif;font-size:11px;font-weight:700;padding:6px 3px;border-radius:3px;text-align:center;}
+.modal-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;align-items:center;justify-content:center;}
+.modal-ov.show{display:flex;}
+.modal{background:#1E1508;border:1px solid #C8A830;border-radius:6px;padding:28px 32px;text-align:center;max-width:300px;}
+.modal h2{font-family:'Noto Serif JP',serif;font-size:20px;color:#C8A830;margin-bottom:8px;letter-spacing:.2em;}
+.modal p{color:#8A7A58;font-size:12px;margin-bottom:16px;}
+.mbtn{display:inline-flex;gap:12px;justify-content:center;}
+.mbtn button{padding:9px 20px;border:1px solid #C8A830;border-radius:3px;background:none;color:#C8A830;font-family:'Noto Serif JP',serif;font-size:15px;cursor:pointer;}
+.mbtn button:hover{background:rgba(200,168,48,.15);}
+.help{font-size:11px;color:#6A5A38;line-height:1.9;}
+.help b{color:#C8A830;}
+</style>
+</head>
+<body>
+<h1>四人将棋</h1>
+<p class="sub">4 PLAYERS · SHOGI</p>
+
+<!-- North strip -->
+<div class="prow" id="row1">
+  <div class="pname" id="pn1" style="background:#8A1A1A;color:#fff;">北 ●</div>
+  <div class="hands-top" id="h1"></div>
+</div>
+
+<div class="wrap">
+  <!-- West -->
+  <div class="pcol" id="col2">
+    <div class="pname-v" id="pn2" style="background:#1A6A2A;color:#fff;">西</div>
+    <div class="hands-left" id="h2"></div>
+  </div>
+
+  <!-- Canvas + status -->
+  <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+    <canvas id="cv"></canvas>
+    <div class="status" id="stat">ゲーム開始</div>
+  </div>
+
+  <!-- East -->
+  <div class="pcol" id="col3">
+    <div class="pname-v" id="pn3" style="background:#6A1A8A;color:#fff;">東</div>
+    <div class="hands-left" id="h3"></div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side">
+    <div class="box">
+      <div class="btitle">プレイヤー</div>
+      <div style="font-size:11px;line-height:2.2;color:#8A7A58;">
+        <span style="color:#6AABFF">■</span> 南（下）<br>
+        <span style="color:#FF6A6A">■</span> 北（上）<br>
+        <span style="color:#6ACA6A">■</span> 西（左）<br>
+        <span style="color:#CA6ACA">■</span> 東（右）
+      </div>
+    </div>
+    <div class="box">
+      <div class="btitle">対局ログ</div>
+      <div class="log" id="log"><div>ゲームを開始しました</div></div>
+    </div>
+    <button class="btn btn-g" onclick="newGame()">新しいゲーム</button>
+    <button class="btn btn-o" onclick="toggleHelp()">遊び方</button>
+    <div class="box" id="helpbox" style="display:none;">
+      <div class="help">
+        <b>ルール</b><br>
+        王将を取られたら脱落。最後の1人が勝利。取った駒は持ち駒として使える。<br><br>
+        <b>操作</b><br>
+        ①駒をクリックして選択（もう一度同じ駒でキャンセル）<br>
+        ②黄色マス or 持ち駒を置く場所をクリック<br><br>
+        <b>駒の枚数（1人分）</b><br>
+        歩×4、香×1、桂×1、銀×1、金×1、角×1、飛×1、王×1
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- South strip -->
+<div class="prow" id="row0">
+  <div class="pname" id="pn0" style="background:#1A3A8A;color:#fff;">南 ●</div>
+  <div class="hands-top" id="h0"></div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal-ov" id="proModal">
+  <div class="modal">
+    <h2>成りますか？</h2>
+    <p id="proMsg"></p>
+    <div class="mbtn">
+      <button onclick="resolveP(true)">成る</button>
+      <button onclick="resolveP(false)">成らない</button>
+    </div>
+  </div>
+</div>
+
+<!-- Win modal -->
+<div class="modal-ov" id="winModal">
+  <div class="modal">
+    <h2 id="winT"></h2>
+    <p id="winM"></p>
+    <button class="btn btn-g" style="margin-top:12px;" onclick="newGame()">もう一度</button>
+  </div>
+</div>
+
+<script>
+// ==============================
+// CONFIG
+// ==============================
+const SZ = 14;          // board cells (14×14)
+// Dead corner size: 3×3 corners are off-limits
+const DEAD = 3;
+// Play area: rows/cols DEAD .. SZ-1-DEAD  (indices 3..10, 8 cells wide)
+
+const PC = ['#1A3A8A','#8A1A1A','#1A6A2A','#6A1A8A']; // dark
+const PL = ['#6AABFF','#FF6A6A','#6ACA6A','#CA6ACA']; // light
+const PN = ['南','北','西','東'];
+
+// Piece display (normal, promoted)
+const DISP = {
+  FU:['歩','と'], KY:['香','杏'], KE:['桂','圭'], GI:['銀','全'],
+  KI:['金','金'], KA:['角','馬'], HI:['飛','龍'], OU:['王','王']
+};
+function disp(type, promoted){ return (DISP[type]||[type,type])[promoted?1:0]; }
+
+// Promotion map
+const PROM_MAP = {FU:true,KY:true,KE:true,GI:true,KA:true,HI:true};
+function canProm(t){ return !!PROM_MAP[t]; }
+
+// ==============================
+// BOARD HELPERS
+// ==============================
+function isDead(r,c){
+  const inCornerR = r<DEAD || r>=SZ-DEAD;
+  const inCornerC = c<DEAD || c>=SZ-DEAD;
+  return inCornerR && inCornerC;
+}
+function inBounds(r,c){ return r>=0&&r<SZ&&c>=0&&c<SZ&&!isDead(r,c); }
+
+// Rotate delta (dr,dc) for player direction
+// dir 0=South faces up(-r), 1=North faces down(+r), 2=West faces right(+c), 3=East faces left(-c)
+function rot(dr,dc,dir){
+  switch(dir){
+    case 0: return [dr,dc];
+    case 1: return [-dr,-dc];
+    case 2: return [dc,-dr];
+    case 3: return [-dc,dr];
+  }
+}
+
+// ==============================
+// MOVE RULES
+// ==============================
+function getMoves(piece, board){
+  const {r,c,dir,type,promoted,owner} = piece;
+  const moves=[];
+
+  function tryAdd(dr,dc){
+    const [rr,cc]=rot(dr,dc,dir);
+    const nr=r+rr, nc=c+cc;
+    if(!inBounds(nr,nc)) return false;
+    const occ=board[nr][nc];
+    if(occ&&occ.owner===owner) return false; // blocked by own piece
+    moves.push([nr,nc]);
+    return !occ; // returns true if empty (can continue sliding)
+  }
+  function slide(dr,dc){
+    for(let i=1;i<SZ;i++){
+      const [rr,cc]=rot(dr*i,dc*i,dir);
+      const nr=r+rr, nc=c+cc;
+      if(!inBounds(nr,nc)) break;
+      const occ=board[nr][nc];
+      if(occ){
+        if(occ.owner!==owner) moves.push([nr,nc]);
+        break;
+      }
+      moves.push([nr,nc]);
+    }
+  }
+  function gold(){
+    tryAdd(-1,0);tryAdd(-1,-1);tryAdd(-1,1);
+    tryAdd(0,-1);tryAdd(0,1);tryAdd(1,0);
+  }
+
+  if(promoted && type!=='KI'&&type!=='OU'){
+    if(type==='KA'){slide(-1,-1);slide(-1,1);slide(1,-1);slide(1,1);tryAdd(-1,0);tryAdd(0,-1);tryAdd(0,1);tryAdd(1,0);}
+    else if(type==='HI'){slide(-1,0);slide(0,-1);slide(0,1);slide(1,0);tryAdd(-1,-1);tryAdd(-1,1);tryAdd(1,-1);tryAdd(1,1);}
+    else gold(); // 成FU,成KY,成KE,成GI → gold moves
+    return moves;
+  }
+  switch(type){
+    case 'FU': tryAdd(-1,0); break;
+    case 'KY': slide(-1,0); break;
+    case 'KE': tryAdd(-2,-1);tryAdd(-2,1); break;
+    case 'GI': tryAdd(-1,-1);tryAdd(-1,0);tryAdd(-1,1);tryAdd(1,-1);tryAdd(1,1); break;
+    case 'KI': gold(); break;
+    case 'KA': slide(-1,-1);slide(-1,1);slide(1,-1);slide(1,1); break;
+    case 'HI': slide(-1,0);slide(0,-1);slide(0,1);slide(1,0); break;
+    case 'OU': tryAdd(-1,-1);tryAdd(-1,0);tryAdd(-1,1);tryAdd(0,-1);tryAdd(0,1);tryAdd(1,-1);tryAdd(1,0);tryAdd(1,1); break;
+  }
+  return moves;
+}
+
+// Drop squares for hand piece
+function getDrops(type, owner, dir, board){
+  const drops=[];
+  for(let r=0;r<SZ;r++) for(let c=0;c<SZ;c++){
+    if(!inBounds(r,c)) continue;
+    if(board[r][c]) continue;
+    // Pawn: no 2 on same forward-file, no checkmate drop (simplified: skip checkmate)
+    if(type==='FU'){
+      // check same "forward column" – since board isn't aligned per player, use simple check
+      // For dir 0/1: same column; dir 2/3: same row
+      let hasPawn=false;
+      if(dir===0||dir===1){ for(let rr=0;rr<SZ;rr++){ const p=board[rr][c]; if(p&&p.owner===owner&&p.type==='FU'&&!p.promoted) hasPawn=true; } }
+      else { for(let cc=0;cc<SZ;cc++){ const p=board[r][cc]; if(p&&p.owner===owner&&p.type==='FU'&&!p.promoted) hasPawn=true; } }
+      if(hasPawn) continue;
+      // Can't drop on last rank (must-promote zone)
+      const [rr,cc]=rot(-1,0,dir); // "forward" direction
+      const nr=r+rr*0, nc=c+cc*0; // dummy — check if (r,c) is last rank
+      // simplified: don't restrict for now
+    }
+    drops.push([r,c]);
+  }
+  return drops;
+}
+
+// Promotion zone check
+function inPromoZone(r,c,dir){
+  // Each player's promo zone is the 3 rows/cols furthest from their start
+  switch(dir){
+    case 0: return r<=DEAD+2;    // South: top rows
+    case 1: return r>=SZ-DEAD-3; // North: bottom rows
+    case 2: return c<=DEAD+2;    // West: left cols
+    case 3: return c>=SZ-DEAD-3; // East: right cols
+  }
+  return false;
+}
+
+function mustPromote(type,r,c,dir){
+  if(type==='FU'||type==='KY'){
+    switch(dir){
+      case 0: return r<=DEAD;
+      case 1: return r>=SZ-1-DEAD;
+      case 2: return c<=DEAD;
+      case 3: return c>=SZ-1-DEAD;
+    }
+  }
+  if(type==='KE'){
+    switch(dir){
+      case 0: return r<=DEAD+1;
+      case 1: return r>=SZ-2-DEAD;
+      case 2: return c<=DEAD+1;
+      case 3: return c>=SZ-2-DEAD;
+    }
+  }
+  return false;
+}
+
+// ==============================
+// INITIAL SETUP
+// ==============================
+// 14×14 board, dead corners 3×3
+// Play area: 3..10 (8 cols/rows)
+// Each player gets 2 rows × 8 cols, with 1 row gap from center
+
+function initPieces(){
+  const ps=[];
+  let id=0;
+  function p(owner,dir,r,c,type){ ps.push({owner,dir,r,c,type,promoted:false,id:id++}); }
+
+  // 14x14 board. Dead corners 3x3. Play area: rows/cols 3..10 (8 wide).
+  // Each player: back rank (2 rows/cols from edge), piece rank, pawn rank.
+  // All 4 setups are 90-degree rotations of each other for perfect symmetry.
+  // Back rank piece order (from player-left to player-right): KY KE GI KI OU KI GI KE
+  // Piece rank: HI on player-left side, KA on player-right side
+  // Pawn rank: 5 pawns on center 5 squares of 8-wide span
+
+  // ---- SOUTH (0) dir=0 — back=row12, piece=row11, pawn=row10, cols 3..10 ----
+  // Left→Right: KY KE GI KI OU KI GI KE
+  p(0,0,12,3,'KY'); p(0,0,12,4,'KE'); p(0,0,12,5,'GI'); p(0,0,12,6,'KI');
+  p(0,0,12,7,'OU'); p(0,0,12,8,'KI'); p(0,0,12,9,'GI'); p(0,0,12,10,'KE');
+  p(0,0,11,9,'HI'); p(0,0,11,4,'KA');  // HI right, KA left
+  p(0,0,10,4,'FU'); p(0,0,10,5,'FU'); p(0,0,10,6,'FU'); p(0,0,10,7,'FU'); p(0,0,10,8,'FU');
+
+  // ---- NORTH (1) dir=1 — back=row1, piece=row2, pawn=row3, cols 3..10 ----
+  // Mirror of South: Right→Left order so OU stays center, HI/KA swap sides
+  p(1,1,1,10,'KY'); p(1,1,1,9,'KE'); p(1,1,1,8,'GI'); p(1,1,1,7,'KI');
+  p(1,1,1,6,'OU'); p(1,1,1,5,'KI'); p(1,1,1,4,'GI'); p(1,1,1,3,'KE');
+  p(1,1,2,9,'HI'); p(1,1,2,4,'KA');
+  p(1,1,3,5,'FU'); p(1,1,3,6,'FU'); p(1,1,3,7,'FU'); p(1,1,3,8,'FU'); p(1,1,3,9,'FU');
+
+  // ---- WEST (2) dir=2 — back=col1, piece=col2, pawn=col3, rows 3..10 ----
+  // Top→Bottom: KY KE GI KI OU KI GI KE  (rows 3..10)
+  p(2,2,3,1,'KY'); p(2,2,4,1,'KE'); p(2,2,5,1,'GI'); p(2,2,6,1,'KI');
+  p(2,2,7,1,'OU'); p(2,2,8,1,'KI'); p(2,2,9,1,'GI'); p(2,2,10,1,'KE');
+  p(2,2,4,2,'HI'); p(2,2,9,2,'KA');
+  p(2,2,4,3,'FU'); p(2,2,5,3,'FU'); p(2,2,6,3,'FU'); p(2,2,7,3,'FU'); p(2,2,8,3,'FU');
+
+  // ---- EAST (3) dir=3 — back=col12, piece=col11, pawn=col10, rows 3..10 ----
+  // Bottom→Top: KY KE GI KI OU KI GI KE  (rows 10..3)
+  p(3,3,10,12,'KY'); p(3,3,9,12,'KE'); p(3,3,8,12,'GI'); p(3,3,7,12,'KI');
+  p(3,3,6,12,'OU'); p(3,3,5,12,'KI'); p(3,3,4,12,'GI'); p(3,3,3,12,'KE');
+  p(3,3,9,11,'HI'); p(3,3,4,11,'KA');
+  p(3,3,5,10,'FU'); p(3,3,6,10,'FU'); p(3,3,7,10,'FU'); p(3,3,8,10,'FU'); p(3,3,9,10,'FU');
+
+  return ps;
+}
+
+// ==============================
+// GAME STATE
+// ==============================
+let G = {
+  pieces:[], board:null, hands:[[],[],[],[]], turn:0,
+  elim:[false,false,false,false], sel:null, vm:[], log:[]
+};
+
+function mkBoard(){
+  G.board = Array.from({length:SZ},()=>Array(SZ).fill(null));
+  G.pieces.forEach(p=>{ G.board[p.r][p.c]=p; });
+}
+
+function newGame(){
+  document.getElementById('winModal').classList.remove('show');
+  G.pieces=initPieces(); G.hands=[[],[],[],[]]; G.turn=0;
+  G.elim=[false,false,false,false]; G.sel=null; G.vm=[];
+  G.log=['ゲームを開始しました'];
+  mkBoard(); drawBoard(); updateUI(); updateHands(); writeLog('ゲームを開始しました');
+}
+
+// ==============================
+// CANVAS
+// ==============================
+const cv=document.getElementById('cv');
+const ctx=cv.getContext('2d');
+
+function cs(){ // cell size
+  const maxW=Math.min(window.innerWidth-280,520);
+  return Math.max(28,Math.floor(maxW/SZ));
+}
+
+function drawBoard(){
+  const C=cs();
+  cv.width=SZ*C; cv.height=SZ*C;
+
+  for(let r=0;r<SZ;r++) for(let c=0;c<SZ;c++){
+    const x=c*C,y=r*C;
+    if(isDead(r,c)){
+      ctx.fillStyle='#6B3A0A'; ctx.fillRect(x,y,C,C);
+    } else {
+      ctx.fillStyle='#C8902A'; ctx.fillRect(x,y,C,C);
+      ctx.strokeStyle='rgba(60,30,0,.45)'; ctx.lineWidth=.5; ctx.strokeRect(x+.5,y+.5,C-1,C-1);
+    }
+  }
+
+  // Valid move highlights
+  G.vm.forEach(([mr,mc])=>{
+    ctx.fillStyle='rgba(255,220,0,.35)';
+    ctx.fillRect(mc*C+1,mr*C+1,C-2,C-2);
+  });
+
+  // Selected highlight
+  if(G.sel?.piece){
+    const {r,c}=G.sel.piece;
+    ctx.fillStyle='rgba(255,255,80,.55)';
+    ctx.fillRect(c*C+1,r*C+1,C-2,C-2);
+  }
+
+  // Draw pieces
+  G.pieces.forEach(p=>drawPiece(p,C));
+}
+
+function drawPiece(p,C){
+  const x=p.c*C+C/2, y=p.r*C+C/2;
+  const sz=C*0.84;
+  ctx.save();
+  ctx.translate(x,y);
+
+  // Rotate so piece faces correct direction
+  const angles=[0,Math.PI,Math.PI/2,-Math.PI/2];
+  ctx.rotate(angles[p.dir]);
+
+  // Pentagon shape
+  const hw=sz*.43, hb=sz*.46, ht=sz*.5;
+  ctx.beginPath();
+  ctx.moveTo(0,-ht);
+  ctx.lineTo(hw,-hb*.1);
+  ctx.lineTo(hw*.85,hb);
+  ctx.lineTo(-hw*.85,hb);
+  ctx.lineTo(-hw,-hb*.1);
+  ctx.closePath();
+
+  const g=ctx.createLinearGradient(0,-ht,0,hb);
+  g.addColorStop(0,'#F5EDD0'); g.addColorStop(1,'#D0B870');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.strokeStyle=PC[p.owner]; ctx.lineWidth=1.8; ctx.stroke();
+
+  // Unrotate for text
+  ctx.rotate(-angles[p.dir]);
+
+  const txt=disp(p.type,p.promoted);
+  const fsz=C<36?9:C<44?11:13;
+  ctx.font=`bold ${fsz}px 'Noto Serif JP',serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle=p.promoted?PC[p.owner]:'#1A0800';
+
+  // Rotate text for West/East so it's readable
+  if(p.dir===2){ ctx.rotate(Math.PI/2); ctx.fillText(txt,0,1); }
+  else if(p.dir===3){ ctx.rotate(-Math.PI/2); ctx.fillText(txt,0,1); }
+  else ctx.fillText(txt,0,1);
+
+  ctx.restore();
+}
+
+// ==============================
+// CLICK HANDLER
+// ==============================
+cv.addEventListener('click',e=>{
+  const C=cs();
+  const rect=cv.getBoundingClientRect();
+  const c=Math.floor((e.clientX-rect.left)/C);
+  const r=Math.floor((e.clientY-rect.top)/C);
+  if(r<0||r>=SZ||c<0||c>=SZ||isDead(r,c)) return;
+  onBoardClick(r,c);
+});
+
+let proResolve=null;
+
+async function onBoardClick(r,c){
+  const {board,sel,vm,turn,elim}=G;
+  if(elim[turn]) return;
+  if(window._myPlayer !== null && window._myPlayer !== turn) { alert("あなたの手番ではありません"); return; }
+
+  // --- Hand piece selected: place it ---
+  if(sel?.hand){
+    if(vm.some(([mr,mc])=>mr===r&&mc===c)){
+      await doPlace(r,c); return;
+    }
+    // Clicked elsewhere: deselect
+    G.sel=null; G.vm=[]; drawBoard(); updateHands(); return;
+  }
+
+  // --- Board piece selected: try to move ---
+  if(sel?.piece){
+    const sp=sel.piece;
+    // Clicked same piece → deselect
+    if(sp.r===r && sp.c===c){
+      G.sel=null; G.vm=[]; drawBoard(); updateHands(); return;
+    }
+    // Valid move?
+    if(vm.some(([mr,mc])=>mr===r&&mc===c)){
+      await doMove(sp,r,c); return;
+    }
+    // Clicked own piece → reselect
+    const np=board[r][c];
+    if(np&&np.owner===turn){
+      G.sel={piece:np}; G.vm=getMoves(np,board); drawBoard(); updateHands(); return;
+    }
+    // Clicked empty/enemy not in vm → deselect
+    G.sel=null; G.vm=[]; drawBoard(); updateHands(); return;
+  }
+
+  // --- Nothing selected: select a piece ---
+  const p=board[r][c];
+  if(p&&p.owner===turn){
+    G.sel={piece:p}; G.vm=getMoves(p,board); drawBoard(); updateHands();
+  }
+}
+
+async function doMove(piece, nr, nc){
+  const cap=G.board[nr][nc];
+  if(cap){
+    const bt=cap.promoted?{FU:'FU',KY:'KY',KE:'KE',GI:'GI',KA:'KA',HI:'HI'}[cap.type]||cap.type:cap.type;
+    // Actually just use original type (promoted pieces revert)
+    const origType=cap.origType||cap.type; // store original on promote
+    if(origType!=='OU') G.hands[piece.owner].push({type:origType,dir:piece.owner});
+    if(cap.type==='OU') eliminatePlayer(cap.owner, piece.owner);
+    G.pieces=G.pieces.filter(p=>p!==cap);
+    writeLog(`${PN[piece.owner]}が${PN[cap.owner]}の${disp(cap.type,cap.promoted)}を取った`);
+  }
+
+  const fromR=piece.r, fromC=piece.c;
+  piece.r=nr; piece.c=nc;
+  mkBoard();
+
+  // Promotion
+  if(!piece.promoted && canProm(piece.type)){
+    const wasIn=inPromoZone(fromR,fromC,piece.dir);
+    const nowIn=inPromoZone(nr,nc,piece.dir);
+    if(wasIn||nowIn){
+      const must=mustPromote(piece.type,nr,nc,piece.dir);
+      if(must){ doPromote(piece); }
+      else {
+        const ans=await askPromote(piece);
+        if(ans) doPromote(piece);
+      }
+    }
+  }
+
+  writeLog(`${PN[piece.owner]}が${disp(piece.type,piece.promoted)}を動かした`);
+  endTurn();
+}
+
+function doPromote(piece){
+  piece.origType=piece.type; // save for capture reversion
+  piece.promoted=true;
+}
+
+async function doPlace(r,c){
+  const {turn,sel}=G;
+  const type=sel.hand.type;
+  const idx=G.hands[turn].findIndex(h=>h.type===type);
+  if(idx<0){ G.sel=null;G.vm=[];drawBoard();return; }
+  G.hands[turn].splice(idx,1);
+  const np={owner:turn,dir:turn,r,c,type,promoted:false,id:Date.now()};
+  G.pieces.push(np);
+  mkBoard();
+  writeLog(`${PN[turn]}が${disp(type,false)}を打った`);
+  endTurn();
+}
+
+function askPromote(piece){
+  return new Promise(res=>{
+    document.getElementById('proMsg').textContent=`${disp(piece.type,false)} → ${disp(piece.type,true)} に成りますか？`;
+    document.getElementById('proModal').classList.add('show');
+    proResolve=res;
+  });
+}
+function resolveP(v){
+  document.getElementById('proModal').classList.remove('show');
+  if(proResolve){proResolve(v);proResolve=null;}
+}
+
+function eliminatePlayer(loser,winner){
+  G.elim[loser]=true;
+  // Transfer all their pieces as captured
+  G.pieces.filter(p=>p.owner===loser&&p.type!=='OU').forEach(p=>{
+    G.hands[winner].push({type:p.origType||p.type,dir:winner});
+  });
+  G.pieces=G.pieces.filter(p=>p.owner!==loser);
+  writeLog(`★ ${PN[winner]}が${PN[loser]}の王将を取った！${PN[loser]}脱落`);
+  document.getElementById(`row${loser}`)?.classList.add('elim');
+  document.getElementById(`col${loser}`)?.classList.add('elim');
+}
+
+function endTurn(){
+  G.sel=null; G.vm=[];
+  const alive=G.elim.reduce((a,e)=>a+(e?0:1),0);
+  if(alive===1){
+    const w=G.elim.indexOf(false);
+    document.getElementById('winT').textContent=`${PN[w]}の勝利！`;
+    document.getElementById('winM').textContent='おめでとうございます！';
+    document.getElementById('winModal').classList.add('show');
+    drawBoard(); updateHands(); return;
+  }
+  // Clockwise: South(0)→West(2)→North(1)→East(3)→South(0)
+  const CW=[0,2,1,3];
+  let ci=CW.indexOf(G.turn);
+  let next=CW[(ci+1)%4], loops=0;
+  while(G.elim[next]){ci=(ci+1)%4;next=CW[(ci+1)%4];if(++loops>4)break;}
+  G.turn=next;
+  mkBoard(); drawBoard(); updateUI(); updateHands();
+  if(window.pushState) window.pushState();
+}
+
+// ==============================
+// UI
+// ==============================
+function updateUI(){
+  document.getElementById('stat').innerHTML=`手番：<strong style="color:${PL[G.turn]}">${PN[G.turn]}</strong>`;
+  for(let i=0;i<4;i++){
+    document.getElementById(`row${i}`)?.classList.toggle('active',G.turn===i&&!G.elim[i]);
+    document.getElementById(`col${i}`)?.classList.toggle('active',G.turn===i&&!G.elim[i]);
+  }
+}
+
+function updateHands(){
+  for(let i=0;i<4;i++){
+    const el=document.getElementById(`h${i}`);
+    if(!el) continue;
+    el.innerHTML='';
+    const cnt={};
+    G.hands[i].forEach(h=>{cnt[h.type]=(cnt[h.type]||0)+1;});
+    Object.entries(cnt).forEach(([type,n])=>{
+      const d=document.createElement('div');
+      d.className='hp';
+      d.style.background=PC[i]; d.style.color='#fff';
+      d.innerHTML=`${disp(type,false)}<span class="c">${n>1?n:''}</span>`;
+      d.title=`${disp(type,false)} ×${n}`;
+      if(G.turn===i&&!G.elim[i]){
+        d.onclick=()=>selectHand(i,type);
+        d.style.cursor='pointer';
+        // Highlight if selected
+        if(G.sel?.hand?.type===type) d.style.outline=`2px solid ${PL[i]}`;
+      }
+      el.appendChild(d);
+    });
+  }
+}
+
+function selectHand(owner,type){
+  if(G.turn!==owner||G.elim[owner]) return;
+  if(window._myPlayer !== null && window._myPlayer !== owner) return;
+  // Toggle
+  if(G.sel?.hand?.type===type){ G.sel=null;G.vm=[];drawBoard();updateHands();return; }
+  G.sel={hand:{type,owner}};
+  G.vm=getDrops(type,owner,owner,G.board);
+  drawBoard(); updateHands();
+}
+
+function writeLog(msg){
+  G.log.unshift(msg);
+  if(G.log.length>60) G.log.pop();
+  document.getElementById('log').innerHTML=G.log.map(l=>`<div>${l}</div>`).join('');
+}
+
+function toggleHelp(){
+  const b=document.getElementById('helpbox');
+  b.style.display=b.style.display==='none'?'block':'none';
+}
+
+window.addEventListener('resize',()=>{drawBoard();});
+
+newGame();
+</script>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBkV_9QccopYg4oqyitVHnmnyt9sCEOSqw",
+      authDomain: "shougi-77ea7.firebaseapp.com",
+      databaseURL: "https://shougi-77ea7-default-rtdb.firebaseio.com",
+      projectId: "shougi-77ea7",
+      storageBucket: "shougi-77ea7.firebasestorage.app",
+      messagingSenderId: "689876408497",
+      appId: "1:689876408497:web:b6fa8d028375a1a6fcea90"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const ROOM = "room1";
+
+    // Assign player slot on load
+    let myPlayer = null;
+
+    async function assignSlot() {
+      const slotsRef = ref(db, ROOM + "/slots");
+      const snap = await get(slotsRef);
+      const slots = snap.val() || {};
+      // Find first empty slot 0-3
+      for (let i = 0; i < 4; i++) {
+        if (!slots[i]) {
+          await set(ref(db, ROOM + "/slots/" + i), true);
+          myPlayer = i;
+          break;
+        }
+      }
+      if (myPlayer === null) {
+        document.getElementById("stat").textContent = "観戦モード（席が埋まっています）";
+      } else {
+        document.getElementById("stat").innerHTML = `あなたは <strong style="color:${["#6AABFF","#FF6A6A","#6ACA6A","#CA6ACA"][myPlayer]}">${["南","北","西","東"][myPlayer]}</strong> です`;
+      }
+      window._myPlayer = myPlayer;
+    }
+
+    // Push game state to Firebase
+    window.pushState = function() {
+      const state = {
+        pieces: G.pieces,
+        hands: G.hands,
+        turn: G.turn,
+        elim: G.elim,
+        ts: Date.now()
+      };
+      set(ref(db, ROOM + "/state"), state);
+    };
+
+    // Listen for remote state changes
+    onValue(ref(db, ROOM + "/state"), (snap) => {
+      const s = snap.val();
+      if (!s) return;
+      // Only apply if it's not our own push
+      G.pieces = s.pieces;
+      G.hands = s.hands;
+      G.turn = s.turn;
+      G.elim = s.elim;
+      mkBoard(); drawBoard(); updateUI(); updateHands();
+    });
+
+    assignSlot();
+  </script>
+</body>
+</html>
